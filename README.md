@@ -69,6 +69,14 @@ HUD 会额外显示该物品当前的冷却遮罩。
 - SkillWheel 负责选择
 - KubeJS 根据返回数据执行真正的技能逻辑
 
+### 4. 轮盘开启时保持移动
+
+打开轮盘后，玩家仍可以使用方向键移动、跳跃、潜行和冲刺。
+
+这是通过客户端 Mixin 在 `LocalPlayer.aiStep()` 的移动输入处理阶段恢复物理键盘状态实现的。由于 Minecraft 打开界面时会释放普通按键状态，SkillWheel 会直接读取当前 GLFW 键盘/鼠标状态，避免 Forge 的界面按键冲突上下文导致移动输入被清空。
+
+如果启用了 Freecam 并且 Freecam 当前处于激活状态，Freecam 仍可能按照自身逻辑冻结玩家输入；这不属于 SkillWheel 的轮盘输入处理。
+
 ## 玩家操作方式
 
 ### 打开轮盘
@@ -301,6 +309,9 @@ give @p yourmod:stance_book{submenu:{1:"火",2:"水",3:"风",4:"雷"}}
 - `HudRenderer`：渲染左下角技能图标与冷却遮罩
 - `ItemSources`：从玩家主手、副手、护甲和 Curios 中收集可选物品
 - `Network`：把选择结果通过 `kjs$sendData("skillwheel", data)` 发给 KubeJS，并附带 `shiftDown`
+- `ClientInputState`：读取轮盘开启时的物理键状态并恢复玩家移动输入
+- `MovementMixin`：在 `LocalPlayer.aiStep()` 中接入轮盘移动输入恢复
+- `SprintKeyDownMixin`：保证轮盘开启时冲刺键检查仍然有效
 
 ## 开发与运行
 
@@ -322,11 +333,13 @@ give @p yourmod:stance_book{submenu:{1:"火",2:"水",3:"风",4:"雷"}}
 .\gradlew build
 ```
 
-构建产物通常位于：
+正式客户端使用的重映射构建产物位于：
 
 ```text
-build/libs/
+build/reobfJar/output.jar
 ```
+
+构建过程会通过 Sponge Mixin Gradle 插件生成 `skillwheel.refmap.json`，并将 Mixin 配置、映射文件和客户端类一起打入最终 JAR。将 `output.jar` 复制到客户端的 `mods` 目录后，需要彻底重启游戏。
 
 ## 注意事项
 
@@ -336,6 +349,7 @@ build/libs/
 - 子菜单最多支持 `4` 个选项
 - Curios 来源需要安装 Curios 才会被扫描
 - “重复上一次技能”只会在重新校验通过时发送，不会无条件盲发
+- 轮盘开启时移动输入由客户端直接读取物理按键状态；若 Freecam 处于激活状态，需按 Freecam 自身设置解除玩家冻结
 - 本模组本身不执行技能效果，核心逻辑要由 KubeJS 或其他脚本继续处理
 
 ## License

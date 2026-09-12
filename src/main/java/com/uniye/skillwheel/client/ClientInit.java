@@ -6,7 +6,6 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import com.uniye.skillwheel.SkillWheel;
-import com.uniye.skillwheel.client.RadialMenuScreen;
 
 @Mod.EventBusSubscriber(modid = SkillWheel.MODID, value = Dist.CLIENT)
 public class ClientInit {

@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.uniye.skillwheel.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "skillwheel.refmap.json",
+  "client": [
+    "client.MovementMixin",
+    "client.SprintKeyDownMixin"
+  ],
+  "mixins": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
