@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -48,6 +49,11 @@ public class RadialMenuScreen extends Screen {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final TagKey<net.minecraft.world.item.Item> SUBMENU_TAG = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("skillwheel", "submenu"));
     private static final int RING_STEPS = 16;
+    private final List<BakedModel> cachedModels = new ArrayList<>(6);
+    private long cachedModelTick = Long.MIN_VALUE;
+    private int cachedModelPage = -1;
+    private String[] cachedNames = new String[0];
+    private int[] cachedNameWidths = new int[0];
 
     public RadialMenuScreen() {
         super(Component.translatable("screen.skillwheel.radial"));
@@ -57,7 +63,14 @@ public class RadialMenuScreen extends Screen {
     protected void init() {
         Player p = Minecraft.getInstance().player;
         all.clear();
-        if (p != null) all.addAll(ItemSources.getDisplayEntries(p));
+        cachedModels.clear();
+        cachedModelTick = Long.MIN_VALUE;
+        cachedModelPage = -1;
+        if (p != null) {
+            all.addAll(ItemSources.getDisplayEntries(p));
+        }
+        cachedNames = new String[all.size()];
+        cachedNameWidths = new int[all.size()];
         openTime = System.nanoTime();
     }
 
@@ -113,6 +126,9 @@ public class RadialMenuScreen extends Screen {
         float t = Math.min(1f, (System.nanoTime() - openTime) / 5_000_000f);
         float radius = 60f + 40f * t;
         List<SelectableItem> items = pageItems();
+        Minecraft mc = Minecraft.getInstance();
+        long gameTime = mc.level != null ? mc.level.getGameTime() : Long.MIN_VALUE;
+        refreshModels(mc, items, gameTime);
         float inner = radius - 24f;
         float outer = radius + 24f;
         float per = (float) (Math.PI * 2 / 6);
@@ -153,7 +169,11 @@ public class RadialMenuScreen extends Screen {
             }
         }
 
-        drawRingGeometry(g, cx, cy, inner, outer, subOuter, hovered, submenuHovered);
+        float[] cooldownRemaining = new float[6];
+        for (int i = 0; i < items.size() && i < 6; i++) {
+            cooldownRemaining[i] = Mth.clamp(cooldownPercent(items.get(i).stack, pt), 0f, 1f);
+        }
+        drawRingGeometry(g, cx, cy, inner, outer, subOuter, hovered, submenuHovered, cooldownRemaining);
 
         for (int i = 0; i < 6; i++) {
             float a0 = per * i - (float) Math.PI / 2 + gap;
@@ -164,6 +184,7 @@ public class RadialMenuScreen extends Screen {
             int iy = cy + (int) (Math.sin(mid) * ir);
             if (i < items.size()) {
                 ItemStack s = items.get(i).stack;
+                int globalIndex = page * 6 + i;
                 float scale = 1.0f;
                 if (!inSubmenu && i == hovered) {
                     float dt = Math.min(1f, (System.nanoTime() - hoverStart) / 150_000_000f);
@@ -177,15 +198,17 @@ public class RadialMenuScreen extends Screen {
                 g.pose().pushPose();
                 g.pose().translate(ix, iy, 0);
                 g.pose().scale(scale, scale, 1f);
-                g.renderItem(s, -8, -8);
+                CachedItemRenderer.render(g, s, cachedModels.get(i), -8, -8);
                 g.pose().popPose();
                 if (!inSubmenu && i == hoveredSlot) {
-                    String name = s.getHoverName().getString();
-                    float pct = cooldownPercent(s, pt);
-                    String pctText = Mth.clamp((int) ((1f - pct) * 100f), 0, 100) + "%";
+                    String name = cachedNames[globalIndex];
+                    if (name == null) {
+                        name = s.getHoverName().getString();
+                        cachedNames[globalIndex] = name;
+                        cachedNameWidths[globalIndex] = this.font.width(name);
+                    }
                     int color = isOnCooldown(s) ? 0xAAAAAA : 0xFFFFFF;
-                    g.drawString(this.font, pctText, ix - this.font.width(pctText) / 2, iy + 12, color, false);
-                    g.drawString(this.font, name, ix - this.font.width(name) / 2, iy - 22, color, true);
+                    g.drawString(this.font, name, ix - cachedNameWidths[globalIndex] / 2, iy - 22, color, true);
                 }
             }
         }
@@ -213,6 +236,16 @@ public class RadialMenuScreen extends Screen {
         Player p = Minecraft.getInstance().player;
         if (p == null) return 0f;
         return p.getCooldowns().getCooldownPercent(s.getItem(), pt);
+    }
+
+    private void refreshModels(Minecraft mc, List<SelectableItem> items, long gameTime) {
+        if (cachedModelPage == page && cachedModelTick == gameTime && cachedModels.size() == items.size()) return;
+        cachedModels.clear();
+        for (SelectableItem item : items) {
+            cachedModels.add(mc.getItemRenderer().getModel(item.stack, mc.level, mc.player, 0));
+        }
+        cachedModelPage = page;
+        cachedModelTick = gameTime;
     }
 
     @Override
@@ -271,7 +304,8 @@ public class RadialMenuScreen extends Screen {
         return super.mouseClicked(mx, my, button);
     }
 
-    private void drawRingGeometry(GuiGraphics g, int cx, int cy, float inner, float outer, float subOuter, int hovered, int submenuHovered) {
+    private void drawRingGeometry(GuiGraphics g, int cx, int cy, float inner, float outer, float subOuter,
+                                  int hovered, int submenuHovered, float[] cooldownRemaining) {
         Matrix4f pose = g.pose().last().pose();
         Tesselator t = Tesselator.getInstance();
         BufferBuilder bb = t.getBuilder();
@@ -284,25 +318,34 @@ public class RadialMenuScreen extends Screen {
         for (int i = 0; i < 6; i++) {
             float a0 = per * i - (float) Math.PI / 2 + gap;
             float a1 = per * (i + 1) - (float) Math.PI / 2 - gap;
-            appendRingSegment(bb, pose, cx, cy, inner, outer, a0, a1, 0x55000000);
+            appendRingSegment(bb, pose, cx, cy, inner, outer, a0, a1, 0x66595959);
+        }
+        for (int i = 0; i < 6 && i < cooldownRemaining.length; i++) {
+            float remaining = Mth.clamp(cooldownRemaining[i], 0f, 1f);
+            if (remaining <= 0f) continue;
+            float a0 = per * i - (float) Math.PI / 2 + gap;
+            float a1 = per * (i + 1) - (float) Math.PI / 2 - gap;
+            float remainingA1 = a0 + (a1 - a0) * remaining;
+            appendRingSegment(bb, pose, cx, cy, inner, outer, a0, remainingA1, 0xAAFFFFFF);
         }
         if (hovered >= 0) {
             float a0 = per * hovered - (float) Math.PI / 2 + gap;
             float a1 = per * (hovered + 1) - (float) Math.PI / 2 - gap;
-            appendRingSegment(bb, pose, cx, cy, inner, outer, a0, a1, 0x88FFFFFF);
+            appendRingSegment(bb, pose, cx, cy, outer - 2f, outer, a0, a1, 0xAAFFFFFF);
+            appendRingSegment(bb, pose, cx, cy, inner, inner + 2f, a0, a1, 0xAAFFFFFF);
         }
         if (inSubmenu) {
             float subPer = (float) (Math.PI * 2 / 4);
             for (int i = 0; i < 4; i++) {
                 float a0 = subPer * i - (float) Math.PI / 2 + gap;
                 float a1 = subPer * (i + 1) - (float) Math.PI / 2 - gap;
-                appendRingSegment(bb, pose, cx, cy, 0f, subOuter, a0, a1, 0x55000000);
+                appendRingSegment(bb, pose, cx, cy, 0f, subOuter, a0, a1, 0x66595959);
             }
             if (submenuHovered >= 1) {
                 int i = submenuHovered - 1;
                 float a0 = subPer * i - (float) Math.PI / 2 + gap;
                 float a1 = subPer * (i + 1) - (float) Math.PI / 2 - gap;
-                appendRingSegment(bb, pose, cx, cy, 0f, subOuter, a0, a1, 0x88FFFFFF);
+                appendRingSegment(bb, pose, cx, cy, subOuter - 2f, subOuter, a0, a1, 0xAAFFFFFF);
             }
         }
 

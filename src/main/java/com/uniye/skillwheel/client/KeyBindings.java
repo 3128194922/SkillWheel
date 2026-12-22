@@ -18,7 +18,7 @@ public class KeyBindings {
 
     @SubscribeEvent
     public static void register(RegisterKeyMappingsEvent event) {
-        OPEN = new KeyMapping("key.skillwheel.open", GLFW.GLFW_KEY_R, "key.categories.skillwheel");
+        OPEN = new KeyMapping("key.skillwheel.open", GLFW.GLFW_KEY_Q, "key.categories.skillwheel");
         REPEAT_LAST = new KeyMapping("key.skillwheel.repeat_last", InputConstants.UNKNOWN.getValue(), "key.categories.skillwheel");
         SHIFT_STATE = new KeyMapping("key.skillwheel.shift_state", GLFW.GLFW_KEY_LEFT_SHIFT, "key.categories.skillwheel");
         event.register(OPEN);
