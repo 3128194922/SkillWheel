@@ -47,6 +47,7 @@ public class RadialMenuScreen extends Screen {
     private SelectableItem submenuParent = null;
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final TagKey<net.minecraft.world.item.Item> SUBMENU_TAG = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("skillwheel", "submenu"));
+    private static final int RING_STEPS = 16;
 
     public RadialMenuScreen() {
         super(Component.translatable("screen.skillwheel.radial"));
@@ -112,22 +113,21 @@ public class RadialMenuScreen extends Screen {
         float t = Math.min(1f, (System.nanoTime() - openTime) / 5_000_000f);
         float radius = 60f + 40f * t;
         List<SelectableItem> items = pageItems();
-        hovered = -1;
         float inner = radius - 24f;
         float outer = radius + 24f;
         float per = (float) (Math.PI * 2 / 6);
         float gap = 0.035f;
-        for (int i = 0; i < 6; i++) {
-            float a0 = per * i - (float) Math.PI / 2 + gap;
-            float a1 = per * (i + 1) - (float) Math.PI / 2 - gap;
-            int base = 0x55000000;
-            int hi = 0x88FFFFFF;
-            drawRingSegment(g, cx, cy, inner, outer, a0, a1, base);
-            if (!inSubmenu && i < items.size()) {
-                boolean h = inSector(mx - cx, my - cy, a0, a1, inner, outer) && !isOnCooldown(items.get(i).stack);
-                if (h) {
+
+        hovered = -1;
+        int hoveredSlot = -1;
+        if (!inSubmenu) {
+            for (int i = 0; i < 6 && i < items.size(); i++) {
+                float a0 = per * i - (float) Math.PI / 2 + gap;
+                float a1 = per * (i + 1) - (float) Math.PI / 2 - gap;
+                if (!inSector(mx - cx, my - cy, a0, a1, inner, outer)) continue;
+                hoveredSlot = i;
+                if (!isOnCooldown(items.get(i).stack)) {
                     hovered = i;
-                    drawRingSegment(g, cx, cy, inner, outer, a0, a1, hi);
                 }
             }
         }
@@ -135,6 +135,26 @@ public class RadialMenuScreen extends Screen {
             hoverStart = System.nanoTime();
             lastHovered = hovered;
         }
+
+        submenuHovered = -1;
+        int submenuHoveredSlot = -1;
+        float subOuter = inner - 10f;
+        if (inSubmenu) {
+            float subPer = (float) (Math.PI * 2 / 4);
+            for (int i = 0; i < 4; i++) {
+                float a0 = subPer * i - (float) Math.PI / 2 + gap;
+                float a1 = subPer * (i + 1) - (float) Math.PI / 2 - gap;
+                if (!inSector(mx - cx, my - cy, a0, a1, 0f, subOuter)) continue;
+                int index = i + 1;
+                submenuHoveredSlot = index;
+                if (submenuParent != null && !isOnCooldown(submenuParent.stack)) {
+                    submenuHovered = index;
+                }
+            }
+        }
+
+        drawRingGeometry(g, cx, cy, inner, outer, subOuter, hovered, submenuHovered);
+
         for (int i = 0; i < 6; i++) {
             float a0 = per * i - (float) Math.PI / 2 + gap;
             float a1 = per * (i + 1) - (float) Math.PI / 2 - gap;
@@ -159,43 +179,30 @@ public class RadialMenuScreen extends Screen {
                 g.pose().scale(scale, scale, 1f);
                 g.renderItem(s, -8, -8);
                 g.pose().popPose();
-                String name = s.getHoverName().getString();
-                float pct = cooldownPercent(s, pt);
-                String pctText = Mth.clamp((int) ((1f - pct) * 100f), 0, 100) + "%";
-                g.drawString(this.font, pctText, ix - this.font.width(pctText) / 2, iy + 12, 0xFFFFFF, false);
-                g.drawString(this.font, name, ix - this.font.width(name) / 2, iy - 22, 0xFFFFFF, true);
+                if (!inSubmenu && i == hoveredSlot) {
+                    String name = s.getHoverName().getString();
+                    float pct = cooldownPercent(s, pt);
+                    String pctText = Mth.clamp((int) ((1f - pct) * 100f), 0, 100) + "%";
+                    int color = isOnCooldown(s) ? 0xAAAAAA : 0xFFFFFF;
+                    g.drawString(this.font, pctText, ix - this.font.width(pctText) / 2, iy + 12, color, false);
+                    g.drawString(this.font, name, ix - this.font.width(name) / 2, iy - 22, color, true);
+                }
             }
         }
 
-        if (inSubmenu) {
-            submenuHovered = -1;
-            float subOuter = inner - 10f;
-            float subInner = 0f;
+        if (inSubmenu && submenuHoveredSlot != -1 && currentSubmenu.containsKey(submenuHoveredSlot)) {
             float subPer = (float) (Math.PI * 2 / 4);
-            for (int i = 0; i < 4; i++) {
-                float a0 = subPer * i - (float) Math.PI / 2 + gap;
-                float a1 = subPer * (i + 1) - (float) Math.PI / 2 - gap;
-                int base = 0x55000000;
-                int hi = 0x88FFFFFF;
-                drawRingSegment(g, cx, cy, subInner, subOuter, a0, a1, base);
-                boolean h = inSector(mx - cx, my - cy, a0, a1, subInner, subOuter)
-                        && submenuParent != null
-                        && !isOnCooldown(submenuParent.stack);
-                int index = i + 1;
-                if (h) {
-                    submenuHovered = index;
-                    drawRingSegment(g, cx, cy, subInner, subOuter, a0, a1, hi);
-                }
-                if (currentSubmenu.containsKey(index)) {
-                    String text = currentSubmenu.get(index);
-                    float mid = (a0 + a1) * 0.5f;
-                    float ir = (subInner + subOuter) * 0.6f;
-                    int ix = cx + (int) (Math.cos(mid) * ir);
-                    int iy = cy + (int) (Math.sin(mid) * ir);
-                    int color = submenuParent != null && isOnCooldown(submenuParent.stack) ? 0xAAAAAA : 0xFFFFFF;
-                    g.drawString(this.font, text, ix - this.font.width(text) / 2, iy - 4, color, true);
-                }
-            }
+            int index = submenuHoveredSlot;
+            int i = index - 1;
+            float a0 = subPer * i - (float) Math.PI / 2 + gap;
+            float a1 = subPer * (i + 1) - (float) Math.PI / 2 - gap;
+            String text = currentSubmenu.get(index);
+            float mid = (a0 + a1) * 0.5f;
+            float ir = subOuter * 0.6f;
+            int ix = cx + (int) (Math.cos(mid) * ir);
+            int iy = cy + (int) (Math.sin(mid) * ir);
+            int color = submenuParent != null && isOnCooldown(submenuParent.stack) ? 0xAAAAAA : 0xFFFFFF;
+            g.drawString(this.font, text, ix - this.font.width(text) / 2, iy - 4, color, true);
         }
 
         String pageText = (all.isEmpty() ? "0/0" : ((page + 1) + "/" + ((all.size() + 5) / 6)));
@@ -264,32 +271,78 @@ public class RadialMenuScreen extends Screen {
         return super.mouseClicked(mx, my, button);
     }
 
-    private void drawRingSegment(GuiGraphics g, int cx, int cy, float inner, float outer, float a0, float a1, int color) {
+    private void drawRingGeometry(GuiGraphics g, int cx, int cy, float inner, float outer, float subOuter, int hovered, int submenuHovered) {
         Matrix4f pose = g.pose().last().pose();
         Tesselator t = Tesselator.getInstance();
         BufferBuilder bb = t.getBuilder();
         RenderSystem.enableBlend();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
-        bb.begin(VertexFormat.Mode.TRIANGLE_STRIP, DefaultVertexFormat.POSITION_COLOR);
-        int steps = 40;
-        float da = (a1 - a0) / steps;
-        int r = (color >> 16) & 0xFF;
-        int gcol = (color >> 8) & 0xFF;
-        int b = color & 0xFF;
-        int a = (color >> 24) & 0xFF;
-        for (int i = 0; i <= steps; i++) {
-            float ang = a0 + da * i;
-            float cos = (float) Math.cos(ang);
-            float sin = (float) Math.sin(ang);
-            float ox = cx + cos * outer;
-            float oy = cy + sin * outer;
-            float ix = cx + cos * inner;
-            float iy = cy + sin * inner;
-            bb.vertex(pose, ox, oy, 0).color(r, gcol, b, a).endVertex();
-            bb.vertex(pose, ix, iy, 0).color(r, gcol, b, a).endVertex();
+        bb.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+
+        float per = (float) (Math.PI * 2 / 6);
+        float gap = 0.035f;
+        for (int i = 0; i < 6; i++) {
+            float a0 = per * i - (float) Math.PI / 2 + gap;
+            float a1 = per * (i + 1) - (float) Math.PI / 2 - gap;
+            appendRingSegment(bb, pose, cx, cy, inner, outer, a0, a1, 0x55000000);
         }
+        if (hovered >= 0) {
+            float a0 = per * hovered - (float) Math.PI / 2 + gap;
+            float a1 = per * (hovered + 1) - (float) Math.PI / 2 - gap;
+            appendRingSegment(bb, pose, cx, cy, inner, outer, a0, a1, 0x88FFFFFF);
+        }
+        if (inSubmenu) {
+            float subPer = (float) (Math.PI * 2 / 4);
+            for (int i = 0; i < 4; i++) {
+                float a0 = subPer * i - (float) Math.PI / 2 + gap;
+                float a1 = subPer * (i + 1) - (float) Math.PI / 2 - gap;
+                appendRingSegment(bb, pose, cx, cy, 0f, subOuter, a0, a1, 0x55000000);
+            }
+            if (submenuHovered >= 1) {
+                int i = submenuHovered - 1;
+                float a0 = subPer * i - (float) Math.PI / 2 + gap;
+                float a1 = subPer * (i + 1) - (float) Math.PI / 2 - gap;
+                appendRingSegment(bb, pose, cx, cy, 0f, subOuter, a0, a1, 0x88FFFFFF);
+            }
+        }
+
         t.end();
         RenderSystem.disableBlend();
+    }
+
+    private static void appendRingSegment(BufferBuilder bb, Matrix4f pose, int cx, int cy, float inner, float outer, float a0, float a1, int color) {
+        int r = (color >> 16) & 0xFF;
+        int green = (color >> 8) & 0xFF;
+        int b = color & 0xFF;
+        int a = (color >> 24) & 0xFF;
+        float da = (a1 - a0) / RING_STEPS;
+        for (int i = 0; i < RING_STEPS; i++) {
+            float ang0 = a0 + da * i;
+            float ang1 = ang0 + da;
+            float cos0 = (float) Math.cos(ang0);
+            float sin0 = (float) Math.sin(ang0);
+            float cos1 = (float) Math.cos(ang1);
+            float sin1 = (float) Math.sin(ang1);
+            float ox0 = cx + cos0 * outer;
+            float oy0 = cy + sin0 * outer;
+            float ix0 = cx + cos0 * inner;
+            float iy0 = cy + sin0 * inner;
+            float ox1 = cx + cos1 * outer;
+            float oy1 = cy + sin1 * outer;
+            float ix1 = cx + cos1 * inner;
+            float iy1 = cy + sin1 * inner;
+
+            vertex(bb, pose, ox0, oy0, r, green, b, a);
+            vertex(bb, pose, ix0, iy0, r, green, b, a);
+            vertex(bb, pose, ox1, oy1, r, green, b, a);
+            vertex(bb, pose, ox1, oy1, r, green, b, a);
+            vertex(bb, pose, ix0, iy0, r, green, b, a);
+            vertex(bb, pose, ix1, iy1, r, green, b, a);
+        }
+    }
+
+    private static void vertex(BufferBuilder bb, Matrix4f pose, float x, float y, int r, int green, int b, int a) {
+        bb.vertex(pose, x, y, 0).color(r, green, b, a).endVertex();
     }
 
     private boolean inSector(double dx, double dy, float a0, float a1, float inner, float outer) {

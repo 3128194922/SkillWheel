@@ -49,26 +49,34 @@ public class ItemSources {
 
     public static List<ItemStack> getUiEntries(Player player) {
         List<ItemStack> result = new ArrayList<>();
-        addUiIfValid(result, player.getMainHandItem());
-        addUiIfValid(result, player.getOffhandItem());
-        player.getInventory().armor.forEach(s -> addUiIfValid(result, s));
+        collectUiEntries(player, result, true);
+        return result;
+    }
+
+    public static void collectUiEntries(Player player, List<ItemStack> result) {
+        collectUiEntries(player, result, false);
+    }
+
+    private static void collectUiEntries(Player player, List<ItemStack> result, boolean copy) {
+        addUiIfValid(result, player.getMainHandItem(), copy);
+        addUiIfValid(result, player.getOffhandItem(), copy);
+        player.getInventory().armor.forEach(s -> addUiIfValid(result, s, copy));
         if (ModList.get().isLoaded("curios")) {
             player.getCapability(CuriosCapability.INVENTORY).resolve().ifPresent(curios -> {
                 curios.getCurios().forEach((slot, handler) -> {
                     IDynamicStackHandler stacks = handler.getStacks();
                     for (int i = 0; i < stacks.getSlots(); i++) {
-                        addUiIfValid(result, stacks.getStackInSlot(i));
+                        addUiIfValid(result, stacks.getStackInSlot(i), copy);
                     }
                 });
             });
         }
-        return result;
     }
 
-    private static void addUiIfValid(List<ItemStack> list, ItemStack stack) {
+    private static void addUiIfValid(List<ItemStack> list, ItemStack stack, boolean copy) {
         if (stack == null) return;
         if (stack.isEmpty()) return;
         if (!stack.is(SKILL_ITEMS_UI)) return;
-        list.add(stack.copy());
+        list.add(copy ? stack.copy() : stack);
     }
 }

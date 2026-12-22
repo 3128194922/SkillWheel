@@ -11,13 +11,31 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Mod.EventBusSubscriber(modid = SkillWheel.MODID, value = Dist.CLIENT)
 public class HudRenderer {
+    private static final List<ItemStack> cachedItems = new ArrayList<>();
+    private static Player cachedPlayer;
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Player player = Minecraft.getInstance().player;
+        if (player != cachedPlayer) {
+            cachedPlayer = player;
+            cachedItems.clear();
+        }
+        if (player == null || !SWConfig.hudEnabled) return;
+        cachedItems.clear();
+        ItemSources.collectUiEntries(player, cachedItems);
+    }
+
     @SubscribeEvent
     public static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -26,13 +44,12 @@ public class HudRenderer {
         if (mc.options.getCameraType() != CameraType.FIRST_PERSON) return;
         Player p = mc.player;
         if (p == null) return;
-        List<ItemStack> items = ItemSources.getUiEntries(p);
-        if (items.isEmpty()) return;
+        if (p != cachedPlayer || cachedItems.isEmpty()) return;
         GuiGraphics g = event.getGuiGraphics();
         int y = mc.getWindow().getGuiScaledHeight() - 24;
         int x = 6;
         int step = 20;
-        for (ItemStack s : items) {
+        for (ItemStack s : cachedItems) {
             g.renderItem(s, x, y);
             float pct = p.getCooldowns().getCooldownPercent(s.getItem(), event.getPartialTick());
             if (pct > 0f) {
