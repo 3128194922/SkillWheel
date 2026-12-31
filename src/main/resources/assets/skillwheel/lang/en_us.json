@@ -3,5 +3,7 @@
   "key.skillwheel.repeat_last": "Repeat Last Skill",
   "key.skillwheel.shift_state": "Wheel Shift Key",
   "screen.skillwheel.radial": "Skill Wheel",
+  "screen.skillwheel.hint": "LMB select · RMB page",
+  "screen.skillwheel.submenu_hint": "LMB select · RMB back",
   "key.categories.skillwheel": "Skill Wheel"
 }

@@ -3,5 +3,7 @@
   "key.skillwheel.repeat_last": "重复上一次技能",
   "key.skillwheel.shift_state": "轮盘 Shift 键",
   "screen.skillwheel.radial": "技能轮盘",
+  "screen.skillwheel.hint": "左键选择 · 右键翻页",
+  "screen.skillwheel.submenu_hint": "左键选择 · 右键返回",
   "key.categories.skillwheel": "技能轮盘"
 }
