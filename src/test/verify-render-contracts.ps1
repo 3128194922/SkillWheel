@@ -26,6 +26,13 @@ if ($radial -notmatch 'cachedModels' -or
     throw 'RED: radial menu must use gray base sectors, a draining white cooldown bar and no percentage text.'
 }
 
+if ($radial -notmatch 'ORE_BACKDROP_TOP = 0x33191A1C' -or
+    $radial -notmatch 'ORE_BACKDROP_BOTTOM = 0x4D202124' -or
+    $radial -notmatch 'fillGradient\(0, 0, this\.width, this\.height, ORE_BACKDROP_TOP, ORE_BACKDROP_BOTTOM\)' -or
+    $radial -match '0xCC202124') {
+    throw 'RED: radial backdrop must stay a light translucent dim so the world remains visible.'
+}
+
 if ($cached -notmatch 'ItemDisplayContext\.GUI' -or
     $cached -notmatch 'OverlayTexture\.NO_OVERLAY' -or
     $cached -notmatch 'Lighting\.setupForFlatItems' -or

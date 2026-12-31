@@ -45,6 +45,9 @@ public class RadialMenuScreen extends Screen {
     private static final int ORE_GOLD_LIGHT = 0xFFFFDF7A;
     private static final int ORE_GOLD_HIGHLIGHT = 0xFFF8D46A;
     private static final int ORE_GOLD_SHADOW = 0xFF936715;
+    // 轮盘外遮罩：仅轻度压暗当前视角，保持游戏画面可见（20% → 30% 透明度）。
+    private static final int ORE_BACKDROP_TOP = 0x33191A1C;
+    private static final int ORE_BACKDROP_BOTTOM = 0x4D202124;
     private static final float LIGHT_X = -0.70710678f;
     private static final float LIGHT_Y = -0.70710678f;
 
@@ -192,7 +195,7 @@ public class RadialMenuScreen extends Screen {
             cooldownRemaining[i] = Mth.clamp(cooldownPercent(items.get(i).stack, pt), 0f, 1f);
         }
 
-        g.fillGradient(0, 0, this.width, this.height, 0x99191A1C, 0xCC202124);
+        g.fillGradient(0, 0, this.width, this.height, ORE_BACKDROP_TOP, ORE_BACKDROP_BOTTOM);
         drawWheelGeometry(g, cx, cy, inner, outer, subOuter, items.size(),
                 hovered, hoveredSlot, submenuHovered, submenuHoveredSlot, selecting, cooldownRemaining);
 
