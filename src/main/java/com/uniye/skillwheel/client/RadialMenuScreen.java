@@ -34,12 +34,14 @@ public class RadialMenuScreen extends Screen {
     // Ore 主题（apricityui/theme/ore/ore.css）取色：深描边 + 硬边倒角 + 金色强调。
     private static final int ORE_INK = 0xFFF4F5F7;
     private static final int ORE_INK_MUTED = 0xFFB6BAC1;
-    private static final int ORE_CANVAS = 0xFF202124;
-    private static final int ORE_SURFACE = 0xFF48494A;
-    private static final int ORE_SURFACE_HOVER = 0xFF5A5C5F;
-    private static final int ORE_SURFACE_EMPTY = 0xFF2B2C2E;
+    // 轮盘底板 / 中心区 / 扇区底色统一为 25% 不透明度的深色玻璃，打开轮盘时仍可看清世界；
+    // 描边、倒角、金色高亮、图标与文字保持不透明以维持轮廓与可读性。
+    private static final int ORE_CANVAS = 0x40202224;
+    private static final int ORE_SURFACE = 0x40242628;
+    private static final int ORE_SURFACE_HOVER = 0x663E4043;
+    private static final int ORE_SURFACE_EMPTY = 0x401E2022;
     private static final int ORE_SURFACE_DEEP = 0xFF313233;
-    private static final int ORE_PLATE = 0xFF2E2F31;
+    private static final int ORE_PLATE = 0x402A2C2E;
     private static final int ORE_EDGE = 0xFF1E1E1F;
     private static final int ORE_GOLD = 0xFFF0B92D;
     private static final int ORE_GOLD_LIGHT = 0xFFFFDF7A;
@@ -437,16 +439,22 @@ public class RadialMenuScreen extends Screen {
         float plateR = outer + 10f;
         float hubR = inner - 4f;
 
-        // 圆形底板：投影 + 3px 深描边 + 炭灰面板 + 倒角。
-        appendDisc(bb, pose, cx, cy + 4f, plateR + 1f, 0x66000000, 48);
-        appendDisc(bb, pose, cx, cy, plateR, ORE_EDGE, 48);
-        appendDisc(bb, pose, cx, cy, plateR - 3f, ORE_PLATE, 48);
-        appendBevelArc(bb, pose, cx, cy, plateR - 6f, plateR - 3f, 0f, (float) (Math.PI * 2), 0xFF5C5E62, 0xFF202123);
+        // 圆形底板：淡投影 + 只在外圈 / 内圈 / 扇区缝隙处绘制的半透明环带，
+        // 扇区下方不再叠加底板，保证透过轮盘仍能看清世界。
+        appendDisc(bb, pose, cx, cy + 3f, plateR + 1f, 0x26000000, 64);
+        appendRing(bb, pose, cx, cy, outer, plateR - 3f, ORE_PLATE, 64);
+        appendRing(bb, pose, cx, cy, hubR, inner, ORE_PLATE, 64);
+        for (int k = 0; k < 6; k++) {
+            float gapCenter = per * k - (float) Math.PI / 2;
+            appendRingSegment(bb, pose, cx, cy, inner, outer, gapCenter - gap, gapCenter + gap, ORE_PLATE);
+        }
+        appendRing(bb, pose, cx, cy, plateR - 3f, plateR, ORE_EDGE, 64);
+        appendBevelArc(bb, pose, cx, cy, plateR - 6f, plateR - 3f, 0f, (float) (Math.PI * 2), 0xCC5C5E62, 0xCC202123);
 
-        // 中央凹槽（放标题 / 悬停名称 / 提示）。
-        appendDisc(bb, pose, cx, cy, hubR, ORE_EDGE, 40);
+        // 中央凹槽（半透明底 + 不透明描边；放标题 / 悬停名称 / 提示）。
         appendDisc(bb, pose, cx, cy, hubR - 3f, ORE_CANVAS, 40);
-        appendBevelArc(bb, pose, cx, cy, hubR - 8f, hubR - 3f, 0f, (float) (Math.PI * 2), 0xFF121315, 0xFF3B3D40);
+        appendRing(bb, pose, cx, cy, hubR - 3f, hubR, ORE_EDGE, 48);
+        appendBevelArc(bb, pose, cx, cy, hubR - 8f, hubR - 3f, 0f, (float) (Math.PI * 2), 0xCC121315, 0xCC3B3D40);
 
         int active = hovered >= 0 ? hovered : selecting;
 
@@ -458,18 +466,21 @@ public class RadialMenuScreen extends Screen {
 
             if (highlight) {
                 appendRingSegment(bb, pose, cx, cy, inner - 2f, outer + 2f, a0, a1, 0x33F0B92D);
-                appendRingSegment(bb, pose, cx, cy, inner, outer, a0, a1, ORE_GOLD);
+                // 金色描边只画 3px 外环，内部填充保持半透明。
+                appendRingSegment(bb, pose, cx, cy, inner, inner + 3f, a0, a1, ORE_GOLD);
+                appendRingSegment(bb, pose, cx, cy, outer - 3f, outer, a0, a1, ORE_GOLD);
                 appendRingSegment(bb, pose, cx, cy, inner + 3f, outer - 3f, a0, a1, ORE_SURFACE_HOVER);
-                appendBevelArc(bb, pose, cx, cy, outer - 6f, outer - 3f, a0, a1, ORE_GOLD_LIGHT, ORE_GOLD_SHADOW);
-                appendBevelArc(bb, pose, cx, cy, inner + 3f, inner + 6f, a0, a1, ORE_GOLD_SHADOW, ORE_GOLD_LIGHT);
+                appendBevelArc(bb, pose, cx, cy, outer - 6f, outer - 3f, a0, a1, 0xFFF0B92D, 0xFF936715);
+                appendBevelArc(bb, pose, cx, cy, inner + 3f, inner + 6f, a0, a1, 0xFF936715, 0xFFF0B92D);
             } else {
-                appendRingSegment(bb, pose, cx, cy, inner, outer, a0, a1, ORE_EDGE);
+                appendRingSegment(bb, pose, cx, cy, inner, inner + 3f, a0, a1, ORE_EDGE);
+                appendRingSegment(bb, pose, cx, cy, outer - 3f, outer, a0, a1, ORE_EDGE);
                 appendRingSegment(bb, pose, cx, cy, inner + 3f, outer - 3f, a0, a1, hasItem ? ORE_SURFACE : ORE_SURFACE_EMPTY);
                 boolean empty = !hasItem;
                 appendBevelArc(bb, pose, cx, cy, outer - 6f, outer - 3f, a0, a1,
-                        empty ? 0xFF4A4B4E : 0xFF6E7074, empty ? 0xFF232426 : 0xFF2B2C2E);
+                        empty ? 0xCC4A4B4E : 0xCC6E7074, empty ? 0xCC232426 : 0xCC2B2C2E);
                 appendBevelArc(bb, pose, cx, cy, inner + 3f, inner + 6f, a0, a1,
-                        empty ? 0xFF262728 : 0xFF38393B, empty ? 0xFF3E4043 : 0xFF5E6063);
+                        empty ? 0xCC262728 : 0xCC38393B, empty ? 0xCC3E4043 : 0xCC5E6063);
             }
 
             if (hasItem && i < cooldownRemaining.length) {
@@ -477,7 +488,7 @@ public class RadialMenuScreen extends Screen {
                 if (remaining > 0f) {
                     // 冷却中：灰色蒙版 + 深色轨道 + 金色剩余进度条（带白色高光与底部暗面）。
                     appendRingSegment(bb, pose, cx, cy, inner + 3f, outer - 3f, a0, a1, 0x66595959);
-                    appendRingSegment(bb, pose, cx, cy, inner + 5f, outer - 5f, a0, a1, 0xCC252628);
+                    appendRingSegment(bb, pose, cx, cy, inner + 5f, outer - 5f, a0, a1, 0x99252628);
                     // 左半轮盘进度逆时针收缩（锚定 a0），右半轮盘顺时针收缩（锚定 a1）。
                     float span = a1 - a0;
                     float remainingA0 = a0;
@@ -504,16 +515,16 @@ public class RadialMenuScreen extends Screen {
                 boolean highlight = submenuHovered == index;
 
                 if (highlight) {
-                    appendRingSegment(bb, pose, cx, cy, 0f, subOuter, a0, a1, ORE_GOLD);
+                    appendRingSegment(bb, pose, cx, cy, subOuter - 3f, subOuter, a0, a1, ORE_GOLD);
                     appendRingSegment(bb, pose, cx, cy, 0f, subOuter - 3f, a0 + 0.02f, a1 - 0.02f, ORE_SURFACE_HOVER);
                     appendBevelArc(bb, pose, cx, cy, subOuter - 8f, subOuter - 3f, a0 + 0.02f, a1 - 0.02f,
                             ORE_GOLD_LIGHT, ORE_GOLD_SHADOW);
                 } else {
-                    appendRingSegment(bb, pose, cx, cy, 0f, subOuter, a0, a1, ORE_EDGE);
+                    appendRingSegment(bb, pose, cx, cy, subOuter - 3f, subOuter, a0, a1, ORE_EDGE);
                     appendRingSegment(bb, pose, cx, cy, 0f, subOuter - 3f, a0 + 0.02f, a1 - 0.02f,
                             hasEntry ? ORE_SURFACE : ORE_SURFACE_EMPTY);
                     appendBevelArc(bb, pose, cx, cy, subOuter - 8f, subOuter - 3f, a0 + 0.02f, a1 - 0.02f,
-                            hasEntry ? 0xFF6E7074 : 0xFF4A4B4E, hasEntry ? 0xFF2B2C2E : 0xFF232426);
+                            hasEntry ? 0xCC6E7074 : 0xCC4A4B4E, hasEntry ? 0xCC2B2C2E : 0xCC232426);
                 }
             }
         }
@@ -535,6 +546,21 @@ public class RadialMenuScreen extends Screen {
             vertex(bb, pose, cx, cy, r, green, b, a);
             vertex(bb, pose, cx + (float) Math.cos(ang1) * radius, cy + (float) Math.sin(ang1) * radius, r, green, b, a);
             vertex(bb, pose, cx + (float) Math.cos(ang0) * radius, cy + (float) Math.sin(ang0) * radius, r, green, b, a);
+        }
+    }
+
+    private static void appendRing(BufferBuilder bb, Matrix4f pose, int cx, int cy,
+                                   float inner, float outer, int color, int steps) {
+        if (outer <= inner || inner < 0f) return;
+        int r = (color >> 16) & 0xFF;
+        int green = (color >> 8) & 0xFF;
+        int b = color & 0xFF;
+        int a = (color >> 24) & 0xFF;
+        double da = Math.PI * 2 / steps;
+        for (int i = 0; i < steps; i++) {
+            float ang0 = (float) (da * i);
+            float ang1 = (float) (da * (i + 1));
+            appendAnnularQuad(bb, pose, cx, cy, inner, outer, ang0, ang1, r, green, b, a);
         }
     }
 

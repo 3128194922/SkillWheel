@@ -33,6 +33,14 @@ if ($radial -notmatch 'ORE_BACKDROP_TOP = 0x33191A1C' -or
     throw 'RED: radial backdrop must stay a light translucent dim so the world remains visible.'
 }
 
+if ($radial -notmatch 'ORE_PLATE = 0x40[0-9A-Fa-f]{6}' -or
+    $radial -notmatch 'ORE_CANVAS = 0x40[0-9A-Fa-f]{6}' -or
+    $radial -notmatch 'ORE_SURFACE = 0x40[0-9A-Fa-f]{6}' -or
+    $radial -notmatch 'appendRing\(' -or
+    $radial -match 'appendDisc\(bb, pose, cx, cy, plateR, ORE_EDGE') {
+    throw 'RED: wheel big background fills must use 25% opacity (0x40 alpha) with no opaque underlay so the world remains visible.'
+}
+
 if ($cached -notmatch 'ItemDisplayContext\.GUI' -or
     $cached -notmatch 'OverlayTexture\.NO_OVERLAY' -or
     $cached -notmatch 'Lighting\.setupForFlatItems' -or
